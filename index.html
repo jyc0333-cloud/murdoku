@@ -354,6 +354,37 @@ h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.01em}
 .tag.th-team{background:#261a10;color:#ffd24a}
 body.teammode #btnCerts{display:none}
 @media (max-width:800px){.tgrid,.tgrid.rp{grid-template-columns:minmax(0,1fr)}.tlive li,.tfinal li{grid-template-columns:2.6em minmax(0,1fr) auto}.tlive .tbar{grid-column:1/-1;order:5}}
+/* 선생님 메뉴 · 혼자 하기 */
+.tmenu{position:relative}
+.tmenu>summary{list-style:none;cursor:pointer}
+.tmenu>summary::-webkit-details-marker{display:none}
+.tmenu>summary::after{content:" ▾"}
+.tmenu-pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;display:grid;gap:6px;min-width:190px;padding:10px;background:var(--paper);border:2px solid var(--wall);border-radius:12px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.tmenu-pop .btn{justify-content:flex-start;text-align:left;width:100%}
+.solobar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:6px 12px;border-radius:10px;background:var(--paper2);font-size:15px;color:var(--mute)}
+.solobar.on{background:#fff4c2;color:#261a10;box-shadow:inset 0 0 0 2px #e0b030}
+.tag.th-solo{background:#fff4c2;color:#261a10;box-shadow:inset 0 0 0 1.5px #e0b030}
+.solonote{margin:12px 0 0;font-weight:700}
+.solonote.off{color:var(--mute);font-weight:500;font-size:15px}
+.sme{display:flex;flex-wrap:wrap;gap:16px 40px;margin-bottom:8px}
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.slist li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border-radius:10px;background:var(--paper2)}
+.slist li b{flex:1;min-width:10em}
+.slist li small{color:var(--mute)}
+.sfilt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.sfilt .tlab{display:inline;margin-left:6px}
+.sfilt .chip{min-height:36px}
+.sfilt select{font:inherit;min-height:36px;border:2px solid var(--wall);border-radius:8px;background:var(--paper);color:var(--ink);padding:2px 8px}
+.stable{overflow-x:auto}
+.stable table{width:100%;border-collapse:collapse;font-size:16px}
+.stable th,.stable td{padding:8px 10px;text-align:left;border-bottom:1.5px solid var(--paper2);white-space:nowrap}
+.stable th{font-size:14px;color:var(--mute)}
+.stable tr.sdet td{white-space:normal;background:color-mix(in srgb,var(--paper) 60%,var(--paper2))}
+.sguide summary{cursor:pointer}
+.slinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:12px 0}
+.slink{display:grid;gap:6px;justify-items:center;text-align:center;padding:10px;border-radius:12px;background:var(--paper2)}
+.sqr canvas{width:150px;height:auto;image-rendering:pixelated;border-radius:6px;cursor:zoom-in}
+.sqr.big canvas{width:min(320px,70vw);cursor:zoom-out}
 </style>
 <script>window.SITE_URL=location.origin+location.pathname;</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -2223,10 +2254,11 @@ function renderHome() {
     const solved = CASES.filter(cs => cs.theme === t && store.done[cs.id]).length, total = CASES.filter(cs => cs.theme === t).length;
     return '<section class="group"><h2>' + THEME[t] + ' 사건<small>' + solved + ' / ' + total + ' 해결</small></h2><p>' + THEME_DESC[t] + '</p><div class="cases">' + items.map(caseCard).join('') + '</div></section>';
   }).join('');
+  if (SOLO) SOLO.onHome();
 }
 
 /* ---------- 게임 ---------- */
-let cur = null, tick = 0, TEAM = null;
+let cur = null, tick = 0, TEAM = null, SOLO = null;
 function openCase(id, opt) {
   const cs = CASES.find(c => c.id === id); if (!cs) return showHome();
   const g = G[id], team = !!(opt && opt.team), pr = team ? null : store.prog[id];
@@ -2246,6 +2278,7 @@ function openCase(id, opt) {
   $('gTitle').textContent = cs.title;
   $('gIntro').textContent = cs.intro;
   if (team && TEAM) $('gTags').insertAdjacentHTML('beforeend', '<span class="tag th-team">조별 대결 · ' + esc(TEAM.teamName()) + '</span>');
+  if (!team && SOLO) SOLO.onOpen();
   setMode('place');
   litObj = null;
   window.scrollTo(0, 0);
@@ -2492,13 +2525,14 @@ function win(i) {
   store.done[id] = better ? { t: cur.t, stars, h: cur.h, m: cur.m, d: today(), w: i } : Object.assign({}, prev, { t: Math.min(prev.t, cur.t), d: prev.d || today(), w: i });
   delete store.prog[id]; save();
   render();
+  const soloNote = SOLO ? SOLO.onWin(cur, i) : '';
   const p = cs.people[i];
   const f = store.set.f, pool = CASES.filter(c => c.id !== id && !store.done[c.id]);
   const next = pool.find(c => match(c, Object.assign({}, f, { todo: false }))) || pool.find(c => c.theme === cs.theme) || pool[0];
   modal('<div class="win"><span class="bigstamp">사건 해결</span><div class="big" style="--pc:' + color(cs, i) + '">' + esc(p.emoji) + '</div>' +
     '<h2>범인은 ' + esc(p.name) + '!</h2><p>동기: ' + esc(p.motive || '') + '</p>' +
     '<div class="stars" aria-label="별 ' + stars + '개">' + '★'.repeat(stars) + '<span class="off">' + '★'.repeat(3 - stars) + '</span></div>' +
-    '<div class="stat"><span>시간 ' + fmt(cur.t) + '</span><span>힌트 ' + cur.h + '번</span><span>틀린 지목 ' + cur.m + '번</span></div></div>',
+    '<div class="stat"><span>시간 ' + fmt(cur.t) + '</span><span>힌트 ' + cur.h + '번</span><span>틀린 지목 ' + cur.m + '번</span></div>' + soloNote + '</div>',
     Object.assign([{ t: '사건 목록', c: 'btn', f: () => go('') }, { t: '인증서 받기', c: 'btn primary', f: () => certificate(id, next) }].concat(next ? [{ t: '다음 사건 →', c: 'btn', f: () => go('case-' + next.id) }] : []), { cls: 'win' }));
 }
 function today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -2887,7 +2921,11 @@ function tMount() {
     '<section id="tJoin" class="tview" hidden><div class="wrap"><header class="gbar"><button class="btn ghost back" type="button" data-tgo="">←<span> 처음 화면</span></button><div class="ttl"><div class="meta"><span class="no">조 참가</span></div><h1 class="disp">조별 대결</h1></div></header><div id="tJoinBody"></div></div></section>');
   document.addEventListener('click', e => { const b = e.target.closest('[data-tgo]'); if (b) { tStopReplay(); go(b.dataset.tgo); } });
   const row = document.querySelector('.home-row');
-  if (row) row.insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-tgo="join">조별 대결 참가</button><button class="btn" type="button" data-tgo="host">조별 대결 열기 (선생님)</button>');
+  if (row) {
+    row.insertAdjacentHTML('afterbegin', '<button class="btn primary" type="button" data-tgo="solo">혼자 하기 (기록)</button><button class="btn primary" type="button" data-tgo="join">조별 대결 참가</button>');
+    row.insertAdjacentHTML('beforeend', '<details class="tmenu" id="tMenu"><summary class="btn">선생님 메뉴</summary><div class="tmenu-pop"><button class="btn" type="button" data-tgo="host">조별 대결 열기</button><button class="btn" type="button" data-tgo="records">개인 기록 보기</button><button class="btn" type="button" id="tLinks">접속 링크 모음</button></div></details>');
+    document.addEventListener('click', e => { const d = $('tMenu'); if (d && d.open && !d.contains(e.target)) d.open = false; if (d && e.target.closest('.tmenu-pop .btn')) d.open = false; });
+  }
 }
 
 /* ---------- 선생님 화면 ---------- */
@@ -3188,6 +3226,167 @@ TEAM = {
 };
 tMount();
 setInterval(() => { if (T.view === 'host' && T.meta && T.meta.state === 'playing') { const c = $('tClock'); if (c) c.textContent = tFmt(tElapsed()); } }, 500);
+
+/* ================= 혼자 하기 (개인 기록) ================= */
+const SP = 'murdoku/solo';
+const S = { sid: '', myRecs: null, mySub: null, all: null, allSub: null, per: 'today', cls: '', open: {} };
+const sidOK = v => /^\d{5}$/.test(v);
+function sClassOf(sid) { return sid.slice(0, 3); }
+function sClassLabel(k) { return k[0] + '학년 ' + (+k.slice(1)) + '반'; }
+function sDay(ts) { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function sTime(ts) { const d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function sCase(id) { return CASES.find(c => c.id === id); }
+
+function sMount() {
+  if ($('tSolo')) return;
+  document.body.insertAdjacentHTML('beforeend',
+    '<section id="tSolo" class="tview" hidden><div class="wrap"><header class="gbar"><button class="btn ghost back" type="button" data-tgo="">←<span> 처음 화면</span></button><div class="ttl"><div class="meta"><span class="no">개인 기록</span></div><h1 class="disp">혼자 하기</h1></div></header><div id="tSoloBody"></div></div></section>' +
+    '<section id="tRec" class="tview" hidden><div class="wrap"><header class="gbar"><button class="btn ghost back" type="button" data-tgo="">←<span> 처음 화면</span></button><div class="ttl"><div class="meta"><span class="no">선생님 화면</span></div><h1 class="disp">개인 기록</h1></div><span class="pill" id="tRecNet">연결 중…</span></header><div id="tRecBody"></div></div></section>');
+  document.addEventListener('click', e => { if (e.target.closest('#tLinks')) sLinks(); });
+}
+
+/* ---------- 학생: 학번 입력 · 내 기록 ---------- */
+function sStart(sid) {
+  S.sid = sid; tInitNet();
+  if (!T.net) return;
+  T.net.anon().then(u => {
+    T.net.set(SP + '/' + u.uid + '/sid', sid).catch(() => { });
+    if (S.mySub) S.mySub();
+    S.mySub = T.net.on(SP + '/' + u.uid + '/recs', v => { S.myRecs = v || {}; if (T.view === 'solo') soloRender(); });
+  }).catch(e => toast('기록 서버에 연결하지 못했어요: ' + (e.code || e.message)));
+}
+function soloRender() {
+  T.view = 'solo';
+  const body = $('tSoloBody');
+  if (T.err) { body.innerHTML = '<div class="paper tcard"><h2>연결할 수 없어요</h2><p>' + esc(T.err) + '</p><p class="tnote">사건은 연습하기로 풀 수 있어요. 기록만 남지 않아요.</p></div>'; return; }
+  if (!S.sid) {
+    body.innerHTML = '<form class="paper tcard tjoin" id="sForm"><h2>혼자 하기 (기록)</h2>' +
+      '<p>학번을 넣으면 <b>사건을 풀 때마다 걸린 시간이 선생님께 기록</b>돼요.</p>' +
+      '<label for="sSid">학번 5자리</label><input id="sSid" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="20315">' +
+      '<p class="tnote">예) 2학년 3반 15번 → <b>20315</b> · 이름은 쓰지 않아요. 내 기록은 나와 선생님만 볼 수 있어요.</p>' +
+      '<button class="btn primary big" type="submit">기록 시작</button>' +
+      '<p class="tnote">학번 없이 처음 화면에서 사건을 고르면 <b>연습하기</b>예요. (기록이 남지 않아요)</p></form>';
+    $('sForm').onsubmit = e => {
+      e.preventDefault(); const v = $('sSid').value.trim();
+      if (!sidOK(v)) { toast('학번 5자리 숫자를 입력하세요. 예) 20315'); return; }
+      tLS('mdk-solo', { sid: v }); sStart(v); toast(v + ' 기록 시작! 사건을 골라 보세요.'); go('');
+    };
+    return;
+  }
+  const recs = Object.keys(S.myRecs || {}).sort().reverse().map(k => S.myRecs[k]).filter(r => r && r.c);
+  const mine = recs.filter(r => r.sid === S.sid), uniq = new Set(mine.map(r => r.c));
+  body.innerHTML = '<div class="paper tcard"><div class="sme"><div><span class="tlab">기록 중인 학번</span><b class="tpin">' + esc(S.sid) + '</b></div><div><span class="tlab">해결한 사건</span><b class="tpin">' + uniq.size + '</b></div></div>' +
+    '<p>지금부터 푸는 사건은 선생님께 기록돼요. 처음 화면에서 사건을 골라 풀어 보세요!</p>' +
+    '<div class="tacts"><button class="btn primary big" type="button" data-tgo="">사건 고르러 가기</button><button class="btn" type="button" id="sChange">학번 바꾸기</button><button class="btn" type="button" id="sOff">기록 끄기 (연습하기)</button></div></div>' +
+    '<div class="paper tcard"><h2>내 기록 <small>' + mine.length + '번 해결</small></h2>' +
+    (S.myRecs === null ? '<p class="tnote">불러오는 중…</p>' : mine.length ? '<ul class="slist">' + mine.map(r => { const cs = sCase(r.c); return '<li><b>' + esc(cs ? cs.title : r.c) + '</b><span>' + fmt(r.t) + (r.m ? ' · 틀린 지목 ' + r.m : '') + (r.h ? ' · 힌트 ' + r.h : '') + '</span><small>' + (r.at ? sTime(r.at) : '') + '</small></li>'; }).join('') + '</ul>' : '<p class="tnote">아직 기록이 없어요. 첫 사건을 풀어 보세요!</p>') + '</div>';
+  $('sChange').onclick = () => { S.sid = ''; tLS('mdk-solo', null); soloRender(); };
+  $('sOff').onclick = () => { S.sid = ''; tLS('mdk-solo', null); toast('기록을 껐어요. 이제 연습하기예요.'); go(''); };
+}
+function sHomeBar() {
+  const row = document.querySelector('.home-row'); if (!row) return;
+  let bar = $('soloBar');
+  if (!bar) { row.insertAdjacentHTML('afterend', '<div id="soloBar" class="solobar"></div>'); bar = $('soloBar'); }
+  bar.className = 'solobar' + (S.sid ? ' on' : '');
+  bar.innerHTML = S.sid
+    ? '<span>📒 <b>기록 중 · ' + esc(S.sid) + '</b> — 지금부터 푸는 사건은 선생님께 기록돼요.</span><button class="btn tiny" type="button" data-tgo="solo">내 기록</button>'
+    : '<span>✏️ 지금은 <b>연습하기</b> (기록 안 남음) · 기록하려면 <b>혼자 하기</b>를 누르세요.</span>';
+}
+
+/* ---------- 선생님: 개인 기록 ---------- */
+function recRender() {
+  T.view = 'records';
+  const body = $('tRecBody'), net = T.net;
+  $('tRecNet').textContent = T.err ? '연결 안 됨' : net ? (net.kind === 'mock' ? '시험 모드' : '실시간 연결됨') : '연결 중…';
+  if (T.err) { body.innerHTML = '<div class="paper tcard"><h2>연결할 수 없어요</h2><p>' + esc(T.err) + '</p></div>'; return; }
+  if (!net || !net.ready) { body.innerHTML = '<div class="paper tcard"><p>서버에 연결하는 중…</p></div>'; return; }
+  if (!net.isAdmin()) {
+    if (S.allSub) { S.allSub(); S.allSub = null; S.all = null; }
+    body.innerHTML = '<div class="paper tcard tcenter"><h2>선생님 로그인</h2><p>학생 기록은 선생님 구글 계정(' + esc(ADMIN_EMAIL) + ')으로만 볼 수 있어요.</p><button class="btn primary big" type="button" id="rLogin">구글로 로그인</button></div>';
+    $('rLogin').onclick = () => net.google().catch(e => toast('로그인하지 못했어요: ' + (e.code || e.message)));
+    return;
+  }
+  if (!S.allSub) { S.allSub = net.on(SP, (v, err) => { S.all = err ? { __err: err.message } : (v || {}); if (T.view === 'records') recRender(); }); }
+  const soloUrl = (window.SITE_URL || location.href.split('#')[0]) + '#solo';
+  const guide = '<details class="paper tcard sguide"><summary><b>학생 접속 QR</b> · 학생이 학번을 넣고 풀면 여기에 쌓여요</summary><div class="tqr" id="rQR"></div><p class="turl">' + esc(soloUrl) + '</p></details>';
+  if (!S.all) { body.innerHTML = guide + '<div class="paper tcard"><p>기록을 불러오는 중…</p></div>'; return; }
+  if (S.all.__err) { body.innerHTML = guide + '<div class="paper tcard"><h2>기록을 읽을 수 없어요</h2><p>' + esc(S.all.__err) + '</p><p class="tnote">Firebase 규칙에 murdoku/solo가 게시됐는지 확인해 주세요.</p></div>'; return; }
+  const rows = [];
+  Object.keys(S.all).forEach(uid => { const recs = (S.all[uid] && S.all[uid].recs) || {}; Object.keys(recs).forEach(k => { const r = recs[k]; if (r && r.c && sidOK(String(r.sid || ''))) rows.push(Object.assign({ k }, r, { sid: String(r.sid) })); }); });
+  const now = Date.now(), td = sDay(now);
+  const inPer = r => S.per === 'all' ? true : S.per === 'week' ? (r.at || 0) > now - 7 * 864e5 : sDay(r.at || 0) === td;
+  const classes = [...new Set(rows.map(r => sClassOf(r.sid)))].sort();
+  if (S.cls && !classes.includes(S.cls)) S.cls = '';
+  const shown = rows.filter(r => inPer(r) && (!S.cls || sClassOf(r.sid) === S.cls));
+  const by = {};
+  shown.forEach(r => { const s = by[r.sid] || (by[r.sid] = { sid: r.sid, best: {}, n: 0, m: 0, h: 0, last: 0, list: [] }); s.n++; s.m += r.m || 0; s.h += r.h || 0; s.last = Math.max(s.last, r.at || 0); s.list.push(r); if (!s.best[r.c] || r.t < s.best[r.c].t) s.best[r.c] = r; });
+  const studs = Object.values(by).sort((a, b) => a.sid.localeCompare(b.sid));
+  const perBtn = (v, t) => '<button class="chip" aria-pressed="' + (S.per === v) + '" type="button" data-per="' + v + '">' + t + '</button>';
+  body.innerHTML = guide + '<div class="paper tcard"><div class="sfilt"><span class="tlab">기간</span>' + perBtn('today', '오늘') + perBtn('week', '최근 7일') + perBtn('all', '전체') +
+    '<span class="tlab">반</span><select id="rCls"><option value="">전체 반</option>' + classes.map(k => '<option value="' + k + '"' + (S.cls === k ? ' selected' : '') + '>' + sClassLabel(k) + '</option>').join('') + '</select></div>' +
+    '<h2>학생별 기록 <small>' + studs.length + '명 · ' + shown.length + '번 해결</small></h2>' +
+    (studs.length ? '<div class="stable"><table><thead><tr><th>학번</th><th>해결한 사건</th><th>푼 횟수</th><th>최고 기록 합계</th><th>틀린 지목</th><th>힌트</th><th>마지막 해결</th><th></th></tr></thead><tbody>' +
+      studs.map(s => { const cs = Object.keys(s.best), sum = cs.reduce((a, c) => a + (s.best[c].t || 0), 0), op = !!S.open[s.sid];
+        return '<tr><td><b>' + s.sid + '</b></td><td>' + cs.length + '개</td><td>' + s.n + '</td><td>' + fmt(sum) + '</td><td>' + s.m + '</td><td>' + s.h + '</td><td>' + (s.last ? sTime(s.last) : '') + '</td><td><button class="btn tiny" type="button" data-op="' + s.sid + '">' + (op ? '접기' : '자세히') + '</button></td></tr>' +
+          (op ? '<tr class="sdet"><td colspan="8"><ul class="slist">' + s.list.sort((a, b) => (b.at || 0) - (a.at || 0)).map(r => { const c = sCase(r.c); return '<li><b>' + esc(c ? c.title : r.c) + '</b>' + (c ? '<span class="tag lv-' + c.level + '">' + LVL[c.level] + '</span>' : '') + '<span>' + fmt(r.t) + (r.m ? ' · 틀린 지목 ' + r.m : '') + (r.h ? ' · 힌트 ' + r.h : '') + '</span><small>' + (r.at ? sTime(r.at) : '') + '</small></li>'; }).join('') + '</ul></td></tr>' : ''); }).join('') +
+      '</tbody></table></div>' : '<p class="tnote">' + (rows.length ? '이 기간·반에는 기록이 없어요.' : '아직 기록이 없어요. 학생이 ‘혼자 하기’에서 학번을 넣고 사건을 풀면 여기에 쌓여요.') + '</p>') +
+    '<div class="tacts"><button class="btn primary" type="button" id="rCsv"' + (shown.length ? '' : ' aria-disabled="true"') + '>엑셀용 CSV 받기</button><button class="btn" type="button" id="rDel"' + (rows.length ? '' : ' aria-disabled="true"') + '>기록 전체 지우기</button></div></div>';
+  const qr = $('rQR'); if (qr) { try { qr.appendChild(qrCanvas(soloUrl, 420)); } catch (e) { } }
+  body.querySelectorAll('[data-per]').forEach(b => { b.onclick = () => { S.per = b.dataset.per; recRender(); }; });
+  $('rCls').onchange = e => { S.cls = e.target.value; recRender(); };
+  body.querySelectorAll('[data-op]').forEach(b => { b.onclick = () => { S.open[b.dataset.op] = !S.open[b.dataset.op]; recRender(); }; });
+  $('rCsv').onclick = () => { if (!shown.length) return; sCsv(shown); };
+  $('rDel').onclick = () => { if (!rows.length) return; modal('<h2>기록을 모두 지울까요?</h2><p>모든 반, 모든 기간의 개인 기록 ' + rows.length + '개가 지워지고 되돌릴 수 없어요. 먼저 CSV를 받아 두는 걸 추천해요.</p>', [{ t: '아니요', c: 'btn' }, { t: '모두 지우기', c: 'btn primary', f: () => T.net.set(SP, null).then(() => toast('기록을 지웠어요.')).catch(e => toast('지우지 못했어요: ' + (e.code || e.message))) }]); };
+}
+function sCsv(rows) {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['학번', '학년', '반', '번호', '사건', '테마', '난이도', '크기', '걸린 시간', '초', '틀린 지목', '힌트', '해결 시각'].map(q).join(',')];
+  rows.slice().sort((a, b) => a.sid.localeCompare(b.sid) || (a.at || 0) - (b.at || 0)).forEach(r => {
+    const c = sCase(r.c), d = r.at ? new Date(r.at) : null;
+    lines.push([r.sid, r.sid[0], +r.sid.slice(1, 3), +r.sid.slice(3), c ? c.title : r.c, c ? THEME[c.theme] : '', c ? LVL[c.level] : '', c ? c.rooms.length + '×' + c.rooms.length : '', fmt(r.t), r.t | 0, r.m | 0, r.h | 0, d ? sDay(r.at) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''].map(q).join(','));
+  });
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = '머도쿠_개인기록_' + sDay(Date.now()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- 접속 링크 모음 ---------- */
+function sLinks() {
+  const base = window.SITE_URL || location.href.split('#')[0];
+  const L = [['학생 첫 화면 (연습하기)', base], ['혼자 하기 (학번 기록)', base + '#solo'], ['조별 대결 참가 (PIN 입력)', base + '#join']];
+  modal('<h2>접속 링크 모음</h2><p class="tnote">QR을 눌러 크게 보거나, 주소를 복사해서 학급 게시판에 올려 두세요.</p><div class="slinks">' +
+    L.map((l, i) => '<div class="slink"><b>' + l[0] + '</b><div class="sqr" data-q="' + i + '"></div><span class="turl">' + esc(l[1]) + '</span><button class="btn tiny" type="button" data-cp="' + i + '">주소 복사</button></div>').join('') + '</div>', [{ t: '닫기', c: 'btn primary' }]);
+  const sh = $('sheet');
+  sh.querySelectorAll('[data-q]').forEach(d => { try { d.appendChild(qrCanvas(L[+d.dataset.q][1], 300)); } catch (e) { } d.onclick = () => d.classList.toggle('big'); });
+  sh.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => { const u = L[+b.dataset.cp][1]; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('주소를 복사했어요.'), () => toast(u)); }; });
+}
+
+/* ---------- 게임과 연결 ---------- */
+SOLO = {
+  onHome: sHomeBar,
+  onOpen() { if (S.sid) $('gTags').insertAdjacentHTML('beforeend', '<span class="tag th-solo">기록 중 · ' + esc(S.sid) + '</span>'); },
+  onWin(c, i) {
+    if (!S.sid) return '<p class="solonote off">연습하기라서 기록은 남지 않아요.</p>';
+    if (!T.net) { tInitNet(); }
+    if (!T.net) return '<p class="solonote off">기록 서버에 연결하지 못했어요.</p>';
+    const rec = { sid: S.sid, c: c.id, t: c.t | 0, m: c.m | 0, h: c.h | 0, w: i, at: T.net.TS };
+    T.net.anon().then(u => T.net.push(SP + '/' + u.uid + '/recs', rec)).catch(e => toast('기록을 저장하지 못했어요: ' + (e.code || e.message)));
+    return '<p class="solonote">📒 <b>' + esc(S.sid) + '</b> 기록 저장!</p>';
+  }
+};
+(function () {
+  const tr = TEAM.route;
+  TEAM.route = h => {
+    if (h === 'solo') { if (!$('modal').hidden) closeModal(); sMount(); tInitNet(); tStopReplay(); cur = null; tShow('tSolo'); soloRender(); return true; }
+    if (h === 'records') { if (!$('modal').hidden) closeModal(); sMount(); tInitNet(); tStopReplay(); cur = null; tShow('tRec'); T.view = 'records'; recRender(); return true; }
+    return tr(h);
+  };
+  const oa = tOnAuth;
+  tOnAuth = function () { oa(); if (T.view === 'records') recRender(); if (T.view === 'solo') soloRender(); };
+  sMount();
+  const saved = tLS('mdk-solo');
+  if (saved && sidOK(String(saved.sid || ''))) sStart(String(saved.sid));
+})();
 
 function start(data) {
   load();
