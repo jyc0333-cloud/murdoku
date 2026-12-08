@@ -1,0 +1,79 @@
+{
+  "rules": {
+    "archive": {
+      ".read": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true",
+      ".write": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true"
+    },
+    "rooms": {
+      "$pin": {
+        ".read": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true",
+        "join": {
+          ".read": "auth != null"
+        },
+        "setterK": {
+          ".read": "auth != null"
+        },
+        "state": {
+          ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).exists()"
+        },
+        "players": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($pin).child('join').child('open').val() == true"
+          }
+        },
+        "hidden": {
+          "$tk": {
+            ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == root.child('rooms').child($pin).child('setterK').val()",
+            ".write": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == root.child('rooms').child($pin).child('setterK').val() && !data.exists()"
+          }
+        },
+        "hints": {
+          "$tk": {
+            ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == root.child('rooms').child($pin).child('setterK').val()",
+            "$id": {
+              ".write": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == root.child('rooms').child($pin).child('setterK').val() && !data.exists()"
+            }
+          }
+        },
+        "scores": {
+          ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).exists()"
+        },
+        "done": {
+          ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).exists()",
+          "$tk": {
+            "$s": {
+              ".write": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == root.child('rooms').child($pin).child('setterK').val() && !data.exists()"
+            }
+          }
+        },
+        "ans": {
+          "$k": {
+            "$t": {
+              ".read": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == $t",
+              ".write": "auth != null && root.child('rooms').child($pin).child('players').child(auth.uid).child('tk').val() == $t"
+            }
+          }
+        }
+      }
+    },
+    "murdoku": {
+      "rooms": {
+        "$pin": {
+          ".read": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true",
+          ".write": "auth != null && auth.token.email == 'jyc0333@gmail.com' && auth.token.email_verified == true",
+          "meta": {
+            ".read": "auth != null"
+          },
+          "teams": {
+            "$uid": {
+              ".read": "auth != null && auth.uid == $uid",
+              ".write": "auth != null && auth.uid == $uid && root.child('murdoku').child('rooms').child($pin).child('meta').child('open').val() == true"
+            }
+          }
+        }
+      }
+    }
+  }
+}
